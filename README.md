@@ -1,121 +1,345 @@
-# Рефакторинг системи з TDD (Meter Manager)
+# 📘 Meter Manager — рефакторинг системи з TDD
 
-Курсова робота: рефакторинг успадкованої системи обліку енергоресурсів **Meter Manager** із застосуванням методології розробки через тестування (TDD). Система веде облік локацій, орендарів, лічильників, показників і тарифів та формує акти споживання в Excel.
+> Вебзастосунок для обліку споживання енергоресурсів орендарями, серверну частину якого покрито автоматизованими тестами та відрефакторено із застосуванням TDD.
 
-На початку роботи серверна частина не мала жодного автоматизованого тесту. Під час роботи бекенд покрито модульними та інтеграційними тестами (Jest, supertest), під захистом тестів виправлено виявлені дефекти, а також виправлено генерацію актів споживання у фронтенді.
+---
 
-## 1. Структура проєкту
+## 👤 Автор
 
+- **ПІБ**: Богачук Інна
+- **Група**: ФеІ-32
+- **Керівник**: Гусак Олег, асистент кафедри системного проектування
+- **Дата виконання**: 17.12.2026
+
+---
+
+## 📌 Загальна інформація
+
+- **Тип проєкту**: Вебзастосунок (REST API + клієнтська частина)
+- **Мова програмування**: JavaScript (Node.js + React)
+- **Фреймворки / Бібліотеки**:
+  - серверна частина: Express, Sequelize, PostgreSQL, express-validator, Auth0 (express-oauth2-jwt-bearer), Swagger
+  - клієнтська частина: React, Vite, MUI, ExcelJS
+  - тестування: Jest, supertest
+
+---
+
+## 🧠 Опис функціоналу
+
+**Система Meter Manager:**
+
+- 🔐 Вхід користувачів через Auth0, ролі користувачів
+- 🏢 Облік локацій, орендарів, типів ресурсів, тарифів і поставок ресурсів
+- 🔢 Облік лічильників і їх прив'язка до орендарів на період
+- 📝 Подача показників лічильників з розрахунком споживання та вартості
+- 📄 Формування актів споживання у форматі Excel
+- 🌐 REST API для взаємодії клієнтської та серверної частин
+
+**Виконано в межах курсової роботи:**
+
+- 🧪 Серверну частину покрито тестами: 30 тестових наборів (20 модульних, 10 інтеграційних), 698 тестів
+- 📈 Покриття коду рядками зросло з 0 % до 96,75 %
+- 🛠️ Виправлено дефекти, виявлені тестами, та покращено структуру коду (спільний обробник валідації, утиліта `withTransaction`, видалено мертвий код)
+- 📄 Виправлено генерацію Excel-актів споживання
+
+---
+
+## 🧱 Опис основних класів / файлів
+
+| Клас / Файл | Призначення |
+|-------------|-------------|
+| `backend/server.js` | Підключення до бази даних і запуск сервера |
+| `backend/app.js` | Налаштування Express-застосунку: CORS, JSON, Swagger, маршрути |
+| `backend/models/` | Моделі Sequelize (локації, орендарі, лічильники, показники, тарифи, користувачі) |
+| `backend/migrations/` | Міграції структури бази даних |
+| `backend/src/routes/` | Маршрути REST API |
+| `backend/src/middlewares/` | Перевірка токена й ролей, валідація вхідних даних |
+| `backend/src/middlewares/handleValidationErrors.js` | Спільний обробник помилок валідації (статус 422) |
+| `backend/src/controllers/` | Обробка запитів і формування відповідей |
+| `backend/src/services/` | Бізнес-логіка |
+| `backend/src/utils/withTransaction.js` | Виконання операцій в одній транзакції |
+| `backend/src/utils/consumptionCalculator.js` | Розрахунок споживання |
+| `backend/src/tests/unit/` | Модульні тести (20 наборів) |
+| `backend/src/tests/integration/` | Інтеграційні тести маршрутів (10 наборів) |
+| `frontend/src/pages/` | Сторінки: подача показників, панель керування, акти споживання |
+| `frontend/src/components/` | Компоненти інтерфейсу за розділами |
+| `frontend/src/api/` | Запити до REST API |
+| `frontend/src/utils/excelGenerator.js` | Генерація Excel-актів споживання |
+
+---
+
+## ▶️ Як запустити проєкт "з нуля"
+
+### 1. Встановлення інструментів
+
+- Node.js v20 або новіший + npm
+- PostgreSQL
+- Git
+
+### 2. Клонування репозиторію
+
+```bash
+git clone https://github.com/wukasei/meterManager.git
+cd meterManager
 ```
-calculationPayments/
-├── backend/      — серверна частина (REST API)
-├── frontend/     — клієнтська частина (вебінтерфейс)
-└── README.md
-```
 
-### /backend — серверна частина
+### 3. Встановлення залежностей
 
-REST API на Node.js (Express, Sequelize, PostgreSQL, авторизація через Auth0). Детальна інструкція: [backend/README.md](backend/README.md).
+```bash
+# Backend
+cd backend
+npm install
 
-- `server.js` — підключення до БД і запуск сервера;
-- `app.js` — налаштування Express-застосунку (CORS, JSON, Swagger, маршрути); винесено окремо, щоб тести працювали без запуску сервера;
-- `config/` — налаштування підключення до БД (`config.js`) і документації Swagger (`swagger.js`);
-- `models/` — моделі Sequelize (локації, орендарі, лічильники, показники, тарифи, користувачі тощо);
-- `migrations/` — міграції структури БД;
-- `src/routes/` — маршрути API;
-- `src/middlewares/` — перевірка токена й ролей, валідація вхідних даних, спільний обробник помилок валідації;
-- `src/controllers/` — обробка запитів і формування відповідей з правильними HTTP-статусами;
-- `src/services/` — бізнес-логіка;
-- `src/utils/` — допоміжні модулі: `consumptionCalculator.js` (розрахунок споживання), `withTransaction.js` (виконання операцій в одній транзакції);
-- `src/tests/unit/` — модульні тести (20 наборів);
-- `src/tests/integration/` — інтеграційні тести маршрутів (10 наборів);
-- `Dockerfile`, `docker-compose.yml` — запуск у контейнері.
-
-### /frontend — клієнтська частина
-
-Застосунок на React (Vite, MUI, Auth0). Детальна інструкція: [frontend/README.md](frontend/README.md).
-
-- `src/App.jsx`, `src/main.jsx` — точка входу та маршрутизація сторінок;
-- `src/pages/` — сторінки: подача показників (`SubmitMetricsPage`), панель керування (`DashboardPage`), акти споживання (`ActPage`), сторінка заблокованого користувача (`BlockedUserPage`);
-- `src/components/` — компоненти за розділами: `locations`, `tenants`, `meters`, `meter-tenants`, `meterReadings`, `tariffs`, `resourceTypes`, `resource-deliveries`, `users`, `acts`; спільні елементи інтерфейсу — у `ui` (вікно підтвердження, вибір дати, поле пошуку), бокове меню — `Sidebar.jsx`;
-- `src/api/` — запити до REST API для кожної сутності (`baseApi.js` — базові налаштування);
-- `src/hooks/` — хуки для завантаження та зміни даних (`useMeters`, `useTariffs`, `useMeterReadings` тощо);
-- `src/contexts/AuthContext.jsx` — стан автентифікації користувача;
-- `src/utils/` — `excelGenerator.js` (генерація Excel-актів), `translateError.js` і `uaDictionary.js` (переклад повідомлень про помилки українською);
-- `src/theme/` — тема оформлення.
-
-## 2. Підготовка до запуску
-
-Середовище:
-* Встановіть Node.js (версія 18+).
-* В обох папках (`backend` та `frontend`) виконайте команду для встановлення залежностей:
-
-```
+# Frontend
+cd ../frontend
 npm install
 ```
 
-Змінні середовища:
-* У папці `backend` створіть файл `.env.development` за зразком `.env.example`: сервер читає змінні з `.env.<NODE_ENV>`, за замовчуванням — `.env.development`.
-* У папці `frontend` створіть файл `.env` (змінні з префіксом `VITE_`, див. [frontend/README.md](frontend/README.md)).
-* Для бекенду потрібні дані підключення до PostgreSQL і налаштування Auth0, для фронтенду — адреса API та налаштування Auth0.
+### 4. Створення `.env` файлів
 
-> Для запуску тестів база даних і Auth0 не потрібні: у тестах вони замінені моками.
-
-## 3. Запуск тестів
+#### Для backend (`backend/.env.development`, за зразком `.env.example`):
 
 ```
+DB_USER=
+DB_PASSWORD=
+DB_NAME=
+DB_HOST=
+DB_PORT=5432
+DB_SSL=true
+CORS_ORIGINS=http://localhost:5173,http://localhost:5000
+AUTH0_DOMAIN=
+AUTH0_AUDIENCE=
+PORT=5000
+```
+
+#### Для frontend (`frontend/.env`):
+
+```
+VITE_API_BASE_URL=http://localhost:5000/api
+VITE_AUTH0_DOMAIN=
+VITE_AUTH0_CLIENT_ID=
+VITE_AUTH0_AUDIENCE=
+VITE_PORT=5173
+```
+
+### 5. Створення структури бази даних
+
+```bash
 cd backend
-npx jest
+npx sequelize-cli db:migrate
 ```
 
-Запуск зі звітом покриття коду:
+### 6. Запуск тестів
 
-```
-npx jest --coverage
-```
+Для запуску тестів база даних і Auth0 не потрібні: у тестах вони замінені моками.
 
-У терміналі з'явиться таблиця покриття для кожного файлу, а HTML-звіт буде збережено в `backend/coverage/lcov-report/index.html`.
-
-Окремо модульні або інтеграційні тести:
-
-```
-npx jest src/tests/unit
-npx jest src/tests/integration
+```bash
+cd backend
+npx jest              # усі тести
+npx jest --coverage   # тести зі звітом покриття
 ```
 
-### Результат
+HTML-звіт покриття зберігається в `backend/coverage/lcov-report/index.html`.
 
-| Шар | Інструкції, % | Гілки, % | Функції, % | Рядки, % |
-|---|---|---|---|---|
-| controllers | 93,46 | 81,18 | 100 | 94,89 |
-| middlewares | 99,59 | 73,33 | 100 | 100 |
-| routes | 96,37 | 100 | 0* | 96,37 |
-| services | 95,67 | 88,19 | 100 | 96,88 |
-| utils | 100 | 95,00 | 100 | 100 |
-| **Усього** | **95,72** | **84,91** | **99,56** | **96,75** |
+### 7. Запуск застосунку
 
-\* `testRoute.js` — службовий маршрут без тестів, решта маршрутів покрита на 100 %.
-
-Покриття коду рядками зросло з 0 % до 96,75 %.
-
-Тести, які фіксують поточну поведінку коду без оцінки, чи вона правильна (характеризаційні тести), позначено в назві префіксом `[поточна поведінка]`.
-
-## 4. Запуск застосунку
-
-Сервер:
-
-```
+```bash
+# Backend
 cd backend
 node server.js
-```
 
-API буде доступне за адресою `http://localhost:5000`, документація Swagger — `http://localhost:5000/api-docs`.
-
-Клієнт:
-
-```
-cd frontend
+# Frontend
+cd ../frontend
 npm run dev
 ```
 
-Застосунок буде доступний за адресою `http://localhost:5173`.
+- API: `http://localhost:5000`
+- Документація API (Swagger): `http://localhost:5000/api-docs`
+- Клієнтська частина: `http://localhost:5173`
+
+---
+
+## 🔌 API приклади
+
+Усі запити (крім Swagger) потребують заголовка з токеном Auth0:
+
+```
+Authorization: Bearer <access_token>
+```
+
+### 🔐 Перевірка токена
+
+**GET /api/auth/verify-token**
+
+Перевіряє токен, синхронізує користувача Auth0 з локальною базою даних і повертає його дані.
+
+**Response (200):**
+
+```json
+{
+  "message": "Token verified and user synchronized successfully.",
+  "user": { "...": "..." }
+}
+```
+
+---
+
+### 🏢 Локації
+
+**GET /api/locations**
+
+Отримати список локацій.
+
+**POST /api/locations** (лише адміністратор)
+
+```json
+{
+  "name": "Офіс Центр",
+  "address": "вул. Прикладна, 1",
+  "is_active": true
+}
+```
+
+**Response (201):**
+
+```json
+{
+  "success": true,
+  "message": "Location created successfully",
+  "data": { "id": 1, "name": "Офіс Центр", "address": "вул. Прикладна, 1", "is_active": true }
+}
+```
+
+**PUT /api/locations/:id** (лише адміністратор)
+
+```json
+{
+  "is_active": false
+}
+```
+
+Деактивація локації. Залежні лічильники деактивуються автоматично в одній транзакції.
+
+**DELETE /api/locations/:id** (лише адміністратор)
+
+---
+
+### 🔢 Інші ресурси
+
+| Ресурс | Маршрут |
+|--------|---------|
+| Користувачі | `/api/users` |
+| Орендарі | `/api/tenants` |
+| Лічильники | `/api/meters` |
+| Прив'язка лічильників | `/api/meter-tenants` |
+| Показники | `/api/meter-readings` |
+| Типи ресурсів | `/api/resource-types` |
+| Поставки ресурсів | `/api/resource-deliveries` |
+| Тарифи | `/api/tariffs` |
+
+Повний опис усіх маршрутів доступний у Swagger: `http://localhost:5000/api-docs`.
+
+---
+
+### ⚠️ Відповіді з помилками
+
+| Статус | Коли повертається |
+|--------|-------------------|
+| 401 | Немає токена або він недійсний |
+| 403 | Користувач не має потрібної ролі |
+| 404 | Запис не знайдено |
+| 409 | Запис уже існує |
+| 422 | Дані не пройшли валідацію |
+
+Приклад відповіді 422:
+
+```json
+{
+  "success": false,
+  "message": "Validation failed",
+  "errors": [ { "msg": "...", "path": "name" } ]
+}
+```
+
+---
+
+## 🖱️ Інструкція для користувача
+
+1. **Вхід** — користувач входить через Auth0.
+
+2. **Бокове меню** містить три розділи:
+   - `Подача показників` — список поданих показників і форма подання нового показника лічильника
+   - `Панель керування` — довідники: локації, типи ресурсів, орендарі, поставки ресурсів, тарифи, лічильники, прив'язка лічильників, користувачі
+   - `Звіти` — акти споживання
+
+3. **Довідники**:
+   - Кнопки створення, редагування та деактивації записів
+   - Перед видаленням з'являється вікно підтвердження
+
+4. **Акти споживання**:
+   - Обрати тип ресурсу та місяць — з'явиться таблиця показників і зведена інформація
+   - Кнопка `Згенерувати акт` відкриває вікно, де вказується період і реквізити сторін
+   - Після підтвердження завантажується Excel-файл акту
+
+---
+
+## 📷 Приклади / скриншоти
+
+**Бокове меню**
+
+![Бокове меню](screenshots/sidebar.png)
+
+**Розділ «Локації»**
+
+![Локації](screenshots/locations.png)
+
+**Список поданих показників**
+
+![Показники](screenshots/meter-readings.png)
+
+**Розділ «Лічильники»**
+
+![Лічильники](screenshots/meters.png)
+
+**Акти споживання**
+
+![Акти споживання](screenshots/acts.png)
+
+**Вікно налаштування акту**
+
+![Налаштування акту](screenshots/act-modal.png)
+
+**Згенерований Excel-акт**
+
+![Excel-акт](screenshots/act-excel.png)
+
+**Звіт покриття коду тестами**
+
+![Покриття 1](screenshots/coverage-1.png)
+![Покриття 2](screenshots/coverage-2.png)
+
+---
+
+## 🧪 Проблеми і рішення
+
+| Проблема | Рішення |
+|----------|---------|
+| ESLint: `'describe' is not defined` у файлах тестів | Додати глобальні змінні Jest для файлів тестів у `eslint.config.mjs` |
+| Сервер не бачить змінні з `.env` | Сервер читає `.env.<NODE_ENV>`, за замовчуванням `.env.development` — створити саме цей файл |
+| Помилка підключення до бази даних під час запуску сервера | Перевірити `DB_*` у `.env.development` і що PostgreSQL запущено |
+| CORS-помилка в браузері | Додати адресу клієнта в `CORS_ORIGINS` |
+| Тести не повинні звертатися до бази даних | Моделі Sequelize і Auth0 замінено моками через `jest.mock()`, тому тести працюють без БД |
+
+---
+
+## 🧾 Використані джерела / література
+
+- Fowler M. Refactoring: Improving the Design of Existing Code. 2nd ed. Addison-Wesley, 2018
+- Beck K. Test-Driven Development: By Example. Addison-Wesley, 2002
+- Feathers M. Working Effectively with Legacy Code. Prentice Hall, 2004
+- [Jest](https://jestjs.io/docs/getting-started)
+- [Supertest](https://github.com/ladjs/supertest)
+- [Express](https://expressjs.com/)
+- [express-validator](https://express-validator.github.io/docs/)
+- [Sequelize](https://sequelize.org/docs/v6/)
+- [ExcelJS](https://github.com/exceljs/exceljs)
