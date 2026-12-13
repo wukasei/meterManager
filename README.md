@@ -68,22 +68,41 @@
 
 ---
 
+## 🛠️ Необхідні інструменти
+
+| Інструмент | Версія | Для чого потрібен |
+|------------|--------|-------------------|
+| Node.js | 20 або новіша | Виконання серверної частини, запуск тестів і клієнтської частини |
+| npm | встановлюється разом з Node.js | Встановлення залежностей і запуск команд |
+| Git | будь-яка актуальна | Клонування репозиторію |
+| PostgreSQL | будь-яка актуальна | СУБД для роботи застосунку (для тестів не потрібна) |
+| Обліковий запис Auth0 | — | Вхід користувачів і перевірка токенів (для тестів не потрібен) |
+| Docker Desktop (Docker і Docker Compose) | будь-яка актуальна | Запуск серверної частини в контейнері (необов'язково) |
+| Браузер | Chrome, Firefox, Edge або інший сучасний | Робота з клієнтською частиною |
+| Редактор коду, наприклад Visual Studio Code | — | Перегляд і редагування коду (необов'язково) |
+
+Перевірити, що інструменти встановлено, можна командами:
+
+```bash
+node -v
+npm -v
+git --version
+psql --version
+docker --version
+```
+
+---
+
 ## ▶️ Як запустити проєкт
 
-### 1. Встановлення інструментів
-
-- Node.js v20 або новіший + npm
-- PostgreSQL
-- Git
-
-### 2. Клонування репозиторію
+### 1. Клонування репозиторію
 
 ```bash
 git clone https://github.com/wukasei/meterManager.git
 cd meterManager
 ```
 
-### 3. Встановлення залежностей
+### 2. Встановлення залежностей
 
 ```bash
 # Backend
@@ -95,43 +114,83 @@ cd ../frontend
 npm install
 ```
 
-### 4. Створення `.env` файлів
+### 3. Створення бази даних
 
-#### Для backend (`backend/.env.development`, за зразком `.env.example`):
+У PostgreSQL створити порожню базу даних (через `psql` або pgAdmin), наприклад:
+
+```sql
+CREATE DATABASE meter_manager;
+```
+
+### 4. Налаштування Auth0
+
+В панелі керування Auth0:
+
+1. Створити застосунок типу **Single Page Application**. У полях *Allowed Callback URLs*, *Allowed Logout URLs* і *Allowed Web Origins* вказати `http://localhost:5173`. З нього беруться **Domain** і **Client ID**.
+2. Створити **API**. Його *Identifier* використовується як **Audience**.
+3. Ролі користувача (наприклад, `admin`) мають передаватися в токені в claim-і `https://energy-api.local/roles`. Назву claim-у можна змінити змінною `AUTH0_ROLE_CLAIM_KEY`.
+
+### 5. Створення `.env` файлів
+
+#### Backend
+
+У папці `backend` створити файл `.env` з такими змінними:
 
 ```
 DB_USER=
 DB_PASSWORD=
-DB_NAME=
-DB_HOST=
+DB_NAME=meter_manager
+DB_HOST=localhost
 DB_PORT=5432
-DB_SSL=true
+DB_SSL=false
 CORS_ORIGINS=http://localhost:5173,http://localhost:5000
 AUTH0_DOMAIN=
 AUTH0_AUDIENCE=
 PORT=5000
 ```
 
-#### Для frontend (`frontend/.env`):
+| Змінна | Значення |
+|--------|----------|
+| `DB_USER`, `DB_PASSWORD` | Користувач і пароль PostgreSQL |
+| `DB_NAME` | Назва бази даних з кроку 3 |
+| `DB_HOST`, `DB_PORT` | Адреса і порт PostgreSQL |
+| `DB_SSL` | `true`, якщо база даних вимагає SSL-з'єднання (наприклад, хмарна), інакше `false` |
+| `CORS_ORIGINS` | Адреси, з яких дозволено запити до API |
+| `AUTH0_DOMAIN`, `AUTH0_AUDIENCE` | Domain і Audience з кроку 4 |
+| `PORT` | Порт сервера |
+
+Скопіювати цей файл під назвою `.env.development` у ту саму папку:
+
+```bash
+cd backend
+cp .env .env.development
+```
+
+Міграції бази даних і Docker використовують файл `.env`, а команда `node server.js` — файл `.env.development`.
+
+#### Frontend
+
+У папці `frontend` створити файл `.env.development`:
 
 ```
-VITE_API_BASE_URL=http://localhost:5000/api
+VITE_API_URL=http://localhost:5000/api
 VITE_AUTH0_DOMAIN=
 VITE_AUTH0_CLIENT_ID=
 VITE_AUTH0_AUDIENCE=
-VITE_PORT=5173
 ```
 
-### 5. Створення структури бази даних
+`VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID` і `VITE_AUTH0_AUDIENCE` — значення з кроку 4.
+
+### 6. Створення структури бази даних
 
 ```bash
 cd backend
 npx sequelize-cli db:migrate
 ```
 
-### 6. Запуск тестів
+### 7. Запуск тестів
 
-Для запуску тестів база даних і Auth0 не потрібні: у тестах вони замінені моками.
+Для запуску тестів база даних і Auth0 не потрібні: у тестах вони замінені моками. Достатньо виконати кроки 1–2.
 
 ```bash
 cd backend
@@ -141,21 +200,41 @@ npx jest --coverage   # тести зі звітом покриття
 
 HTML-звіт покриття зберігається в `backend/coverage/lcov-report/index.html`.
 
-### 7. Запуск застосунку
+### 8. Запуск застосунку
 
 ```bash
-# Backend
+# Backend (в окремому терміналі)
 cd backend
-node server.js
+npm start             # або npm run dev — з автоматичним перезапуском (nodemon)
 
-# Frontend
-cd ../frontend
+# Frontend (в іншому терміналі)
+cd frontend
 npm run dev
 ```
 
 - API: `http://localhost:5000`
 - Документація API (Swagger): `http://localhost:5000/api-docs`
 - Клієнтська частина: `http://localhost:5173`
+
+### 9. Запуск серверної частини в Docker (альтернатива кроку 8 для backend)
+
+Потрібні Docker Desktop і файл `backend/.env` з кроку 5.
+
+```bash
+cd backend
+docker compose up --build
+```
+
+Контейнер `meter-backend` запускає сервер на порту, вказаному в `PORT`. Якщо PostgreSQL встановлено на тому ж комп'ютері, у `.env` треба вказати `DB_HOST=host.docker.internal`. Зупинити контейнер:
+
+```bash
+docker compose down
+```
+
+### 10. Перевірка роботи
+
+1. Відкрити `http://localhost:5000/api-docs` — має відкритися документація Swagger.
+2. Відкрити `http://localhost:5173` і увійти через Auth0 — має відкритися застосунок з боковим меню.
 
 ---
 
